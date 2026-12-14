@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interactive gradient descent</title>
+<meta name="claude:search" content="An interactive gradient descent demo on a bumpy two-parameter function. Click anywhere on the contour map to start gradient descent from that point, and adjust learning rate, momentum and iterations with sliders. Shows the optimization path, a loss curve and a 3D surface with the paths drawn on it, like a teaching visualization of SGD with momentum.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#111318,#e8ebf5);--muted:light-dark(#555b6b,#a3aac0);--zone:light-dark(#eef2ff,#141a2e);--line:light-dark(#d5dcf2,#252d48);--cobalt:#1240e0;--accent:light-dark(#1240e0,#7d9bff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--cobalt);color:#fff;padding:14px 20px}
+header>div{max-width:1240px;margin:auto;display:flex;flex-wrap:wrap;align-items:flex-end;gap:4px 18px}
+h1{font:600 clamp(24px,4vw,36px)/1.05 "Space Grotesk",Inter,sans-serif;margin:0}
+header p{margin:0;opacity:.9;font-size:15px}
+header .by{font-size:13px;opacity:.85;margin-top:4px}
+main{max-width:1240px;margin:auto;padding:14px 20px 30px}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px 22px;background:var(--zone);border:1px solid var(--line);border-radius:8px;padding:12px 16px}
+.controls label{display:grid;grid-template-columns:auto 1fr;font-size:14px;color:var(--muted);gap:0 8px}
+.controls label b{color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
+.controls input[type=range]{grid-column:1/3;width:100%;height:28px;accent-color:var(--cobalt)}
+.row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.check{display:flex!important;align-items:center;gap:8px;color:var(--ink)!important;min-height:44px;cursor:pointer}
+.check input{width:20px;height:20px;accent-color:var(--cobalt)}
+button{font:600 14px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--cobalt);background:var(--bg);color:var(--accent);cursor:pointer}
+button.primary{background:var(--cobalt);color:#fff}
+button:focus-visible,input:focus-visible{outline:3px solid #ffb000;outline-offset:2px}
+#info{margin:12px 2px 4px;min-height:1.6em;font-size:15px}
+#info code{background:var(--zone);padding:1px 5px;border-radius:4px}
+.plots{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px}
+@media(max-width:820px){.plots{grid-template-columns:minmax(0,1fr)}}
+#map{aspect-ratio:1/1.02;width:100%}
+#loss{height:100%;min-height:320px}
+.surf3d{margin-top:22px;border-top:1px solid var(--line);padding-top:6px}
+.surf3d h2{font:600 18px "Space Grotesk",sans-serif;margin:10px 0 2px}
+.surf3d p{margin:0;font-size:15px;color:var(--muted)}
+#surf{height:520px}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:6px 28px;margin-top:10px;font-size:15px;color:var(--muted)}
+.notes h2{font:600 18px "Space Grotesk",sans-serif;color:var(--ink);margin:10px 0 4px}
+.notes ul{margin:0;padding-left:20px}
+.seed{font-size:14px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><div><div><h1>Gradient descent on a bumpy function</h1><p class="by">By Anders Krogh with the help of Claude Code</p></div><p>Click the map to start gradient descent from that point.</p></div></header>
+<main>
+  <div class="controls">
+    <label>Learning rate <b id="lr_v"></b><input id="lr" type="range" min="0" step="1"></label>
+    <label>Momentum <b id="mom_v"></b><input id="mom" type="range" min="0" max="0.99" step="0.01" value="0"></label>
+    <label>Iterations <b id="it_v"></b><input id="it" type="range" min="1" max="500" step="1" value="50"></label>
+    <div class="row">
+      <label class="check"><input id="keep" type="checkbox"> Keep old paths</label>
+      <button id="clear">Clear paths</button>
+      <button id="new" class="primary">New function</button>
+    </div>
+  </div>
+  <div id="info">Loading the plotting library…</div>
+  <div class="plots">
+    <div id="map"></div>
+    <div id="loss"></div>
+  </div>
+  <p class="seed">Function seed: <b id="seed_v"></b>. The function is a wide parabola, 0.02·(w₁² + w₂²), plus 10 random Gaussian bumps and dips.</p>
+  <div class="notes">
+    <div><h2>What you see</h2><ul>
+      <li>The open circle is the start, the filled dot is the final point, and the red ✕ is the global minimum.</li>
+      <li>The right-hand plot shows the loss f(w) at each iteration.</li>
+      <li>Moving a slider reruns gradient descent from the last point you clicked.</li>
+    </ul></div>
+    <div><h2>Things to try</h2><ul>
+      <li>Start from different points with the same learning rate. Do you always reach the global minimum?</li>
+      <li>Try a large learning rate (10) and a small one (0.01), then find a good value.</li>
+      <li>Add momentum (0.8 or 0.9). Can it roll through small dips? Does the learning rate need to be smaller?</li>
+    </ul></div>
+  </div>
+  <section class="surf3d"><h2>The function as a 3D surface</h2><p>Drag to rotate. Your gradient descent paths are drawn on the surface.</p><div id="surf"></div></section>
+</main>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const COLORS = ['#ff7f0e', '#d62728', '#2ca02c', '#9467bd', '#e377c2', '#8c564b', '#bcbd22', '#17becf'];
+const LRS = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 1, 1.5, 2, 3, 5, 10, 20];
+const R = 5, NP = 161, NB = 10;
+const PAR = [0.02, 0.02];
+// Covariance 0.5·I  →  inverse 2·I, normalising constant 1/(2π·sqrt(det)) = 1/π
+const CI = 2, NORM = 1 / (2 * Math.PI * 0.5);
+
+// Small seeded random generator, so a function can be recreated from its seed
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+let F;  // current function: {means, amps, x, z, min, fmin, seed}
+
+function makeFunction(seed) {
+  const r = rng(seed);
+  const means = Array.from({ length: NB }, () => [r() * 10 - 5, r() * 10 - 5]);
+  const amps = Array.from({ length: NB }, () => r() * 4 - 2);
+  F = { seed, means, amps };
+  const x = Array.from({ length: NP }, (_, i) => -R + 2 * R * i / (NP - 1));
+  let fmin = Infinity, min = [0, 0];
+  const z = x.map(y => x.map(xx => { const f = fg(xx, y)[0]; if (f < fmin) { fmin = f; min = [xx, y]; } return f; }));
+  Object.assign(F, { x, z, min, fmin });
+}
+
+// f(w) and its gradient — the same function as in the Python notebook
+function fg(x, y) {
+  let f = PAR[0] * x * x + PAR[1] * y * y, gx = 2 * PAR[0] * x, gy = 2 * PAR[1] * y;
+  for (let k = 0; k < NB; k++) {
+    const dx = x - F.means[k][0], dy = y - F.means[k][1];
+    const b = F.amps[k] * NORM * Math.exp(-0.5 * CI * (dx * dx + dy * dy));
+    f += b; gx -= b * CI * dx; gy -= b * CI * dy;
+  }
+  return [f, gx, gy];
+}
+
+// Gradient descent with the same update rule as torch.optim.SGD:  v = momentum·v + grad;  w = w − lr·v
+function descend(x, y, lr, mom, n) {
+  const xs = [x], ys = [y], loss = [];
+  let vx = 0, vy = 0, diverged = false;
+  for (let i = 0; i < n; i++) {
+    const [f, gx, gy] = fg(x, y);
+    loss.push(f);
+    vx = i ? mom * vx + gx : gx; vy = i ? mom * vy + gy : gy;
+    x -= lr * vx; y -= lr * vy;
+    if (!isFinite(x) || !isFinite(y) || Math.abs(x) > 1e4 || Math.abs(y) > 1e4) { diverged = true; break; }
+    xs.push(x); ys.push(y);
+  }
+  if (!diverged) loss.push(fg(x, y)[0]);
+  return { xs, ys, loss, diverged };
+}
+
+const lrS = $('lr'), momS = $('mom'), itS = $('it'), keep = $('keep'), info = $('info');
+lrS.max = LRS.length - 1; lrS.value = LRS.indexOf(0.5);
+const lr = () => LRS[+lrS.value], mom = () => +momS.value, its = () => +itS.value;
+function showVals() { $('lr_v').textContent = lr(); $('mom_v').textContent = mom().toFixed(2); $('it_v').textContent = its(); }
+showVals();
+
+function baseLayout() {
+  const ink = getComputedStyle(document.body).color;
+  return { paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: { family: 'Inter, sans-serif', color: ink, size: 13 } };
+}
+const cfg = { responsive: true, displayModeBar: false };
+const mapEl = $('map'), lossEl = $('loss');
+let start = null, runs = [];
+
+function drawMap() {
+  const tr = [
+    { type: 'contour', x: F.x, y: F.x, z: F.z, colorscale: 'Blues', opacity: 0.9, showscale: false,
+      contours: { coloring: 'heatmap' }, line: { width: 0.5, color: 'rgba(255,255,255,0.45)' },
+      hovertemplate: 'w₁=%{x:.2f}<br>w₂=%{y:.2f}<br>f=%{z:.3f}<extra></extra>' },
+    { type: 'scatter', x: [F.min[0]], y: [F.min[1]], mode: 'markers', name: 'Global minimum',
+      marker: { color: 'red', size: 14, symbol: 'x' }, hoverinfo: 'skip' },
+  ];
+  runs.forEach((r, i) => {
+    const c = COLORS[i % COLORS.length], n = r.xs.length;
+    tr.push(
+      { type: 'scatter', x: r.xs, y: r.ys, mode: 'lines+markers', name: r.label, line: { color: c, width: 2 }, marker: { color: c, size: 5 },
+        customdata: r.loss, hovertemplate: 'step %{pointNumber}<br>w=(%{x:.3f}, %{y:.3f})<br>f=%{customdata:.4f}<extra></extra>' },
+      { type: 'scatter', x: [r.xs[0]], y: [r.ys[0]], mode: 'markers', showlegend: false, hoverinfo: 'skip',
+        marker: { color: c, size: 14, symbol: 'circle-open', line: { width: 3 } } },
+      { type: 'scatter', x: [r.xs[n - 1]], y: [r.ys[n - 1]], mode: 'markers', showlegend: false, hoverinfo: 'skip',
+        marker: { color: c, size: 11, line: { color: 'black', width: 1.5 } } });
+  });
+  Plotly.react(mapEl, tr, { ...baseLayout(), margin: { l: 46, r: 10, t: 10, b: 40 }, hovermode: 'closest', dragmode: false, showlegend: false,
+    xaxis: { range: [-R, R], title: { text: 'w₁', standoff: 4 }, constrain: 'domain', zeroline: false },
+    yaxis: { range: [-R, R], title: { text: 'w₂', standoff: 4 }, scaleanchor: 'x', constrain: 'domain', zeroline: false },
+    uirevision: F.seed }, cfg);
+}
+
+function drawLoss() {
+  const tr = runs.map((r, i) => ({ type: 'scatter', y: r.loss, mode: 'lines', name: r.label, line: { color: COLORS[i % COLORS.length], width: 2.5 },
+    hovertemplate: 'iteration %{x}<br>f=%{y:.4f}<extra></extra>' }));
+  tr.push({ type: 'scatter', x: [0, its()], y: [F.fmin, F.fmin], mode: 'lines', name: 'Global minimum', line: { color: 'red', dash: 'dot', width: 1.5 }, hoverinfo: 'skip' });
+  Plotly.react(lossEl, tr, { ...baseLayout(), margin: { l: 56, r: 10, t: 34, b: 40 }, showlegend: false,
+    title: { text: 'Loss during gradient descent', font: { size: 15 } },
+    xaxis: { title: { text: 'iteration' }, rangemode: 'tozero' }, yaxis: { title: { text: 'loss f(w)' } } }, cfg);
+}
+
+function drawSurf() {
+  const tr = [{ type: 'surface', x: F.x, y: F.x, z: F.z, colorscale: 'Blues', showscale: false }];
+  runs.forEach((r, i) => tr.push({ type: 'scatter3d', x: r.xs, y: r.ys, z: r.xs.map((x, j) => fg(x, r.ys[j])[0] + 0.01), mode: 'lines+markers',
+    line: { color: COLORS[i % COLORS.length], width: 5 }, marker: { size: 2.5, color: COLORS[i % COLORS.length] }, showlegend: false }));
+  Plotly.react($('surf'), tr, { ...baseLayout(), margin: { l: 0, r: 0, t: 0, b: 0 },
+    scene: { xaxis: { title: 'w₁', range: [-R, R] }, yaxis: { title: 'w₂', range: [-R, R] }, zaxis: { title: 'f(w)' } }, uirevision: F.seed }, cfg);
+}
+
+function drawAll() { drawMap(); drawLoss(); drawSurf(); }
+
+function run(isNew) {
+  if (!start) return;
+  const r = descend(start[0], start[1], lr(), mom(), its());
+  r.label = `lr=${lr()}, momentum=${mom().toFixed(2)}`;
+  if (!keep.checked) runs = [];
+  else if (!isNew && runs.length) runs.pop();
+  runs.push(r);
+  const n = r.xs.length;
+  info.innerHTML = r.diverged
+    ? `<b style="color:#d62728">Diverged!</b> The steps grew without bound after ${n - 1} iterations. Try a smaller learning rate or less momentum.`
+    : `Start <code>[${start[0].toFixed(2)}, ${start[1].toFixed(2)}]</code> → final point (${r.xs[n - 1].toFixed(3)}, ${r.ys[n - 1].toFixed(3)}), loss <b>${r.loss[r.loss.length - 1].toFixed(4)}</b>. Global minimum ≈ ${F.fmin.toFixed(4)} at the red ✕.`;
+  drawAll();
+}
+
+function newFunction(seed) {
+  makeFunction(seed); runs = []; start = null;
+  $('seed_v').textContent = seed;
+  try { history.replaceState(null, '', '#seed-' + seed); } catch (e) {}
+  info.textContent = 'Click anywhere on the map to start gradient descent from that point.';
+  drawAll();
+}
+
+const m = /^#seed-(\d+)$/.exec(location.hash);
+newFunction(m ? +m[1] : 1 + Math.floor(Math.random() * 99999));
+
+mapEl.on('plotly_click', ev => { const p = ev.points[0]; if (!p) return; start = [p.x, p.y]; run(true); });
+[lrS, momS, itS].forEach(s => s.addEventListener('input', () => { showVals(); run(false); }));
+$('clear').addEventListener('click', () => { runs = []; start = null; info.textContent = 'Click anywhere on the map to start gradient descent from that point.'; drawAll(); });
+$('new').addEventListener('click', () => newFunction(1 + Math.floor(Math.random() * 99999)));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', drawAll);
+new MutationObserver(drawAll).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+}
+</script>
+</body>
+</html>
