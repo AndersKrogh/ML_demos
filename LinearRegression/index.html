@@ -145,6 +145,7 @@ function descend() {
   H = { as, bs, L, diverged };
 }
 
+function line(a, b, f = fmtNum) { return `y = ${f(a)}x ${b < 0 ? '−' : '+'} ${f(Math.abs(b))}`; }
 function fmtNum(v) { return Math.abs(v) >= 1000 ? v.toExponential(2) : v.toFixed(3); }
 function showVals() {
   $('ta_v').textContent = val('ta').toFixed(1); $('tb_v').textContent = val('tb').toFixed(1);
@@ -194,7 +195,6 @@ function draw() {
   // ---- loss map over (a, b) ----
   Plotly.react('param', [
     drawParamMap(),
-    { type: 'scatter', x: H.as, y: H.bs, mode: 'lines+markers', line: { color: ORANGE, width: 1.5 }, marker: { color: ORANGE, size: 4 }, opacity: 0.45, hoverinfo: 'skip', showlegend: false },
     { type: 'scatter', x: H.as.slice(0, k + 1), y: H.bs.slice(0, k + 1), mode: 'lines+markers', line: { color: ORANGE, width: 2.5 }, marker: { color: ORANGE, size: 5 },
       customdata: H.L, hovertemplate: 'iteration %{pointNumber}<br>a=%{x:.3f}, b=%{y:.3f}<br>E=%{customdata:.3f}<extra></extra>', showlegend: false },
     { type: 'scatter', x: [H.as[0]], y: [H.bs[0]], mode: 'markers', marker: { color: ORANGE, size: 13, symbol: 'circle-open', line: { width: 3 } }, hoverinfo: 'skip', showlegend: false },
@@ -208,16 +208,19 @@ function draw() {
 
   // ---- loss curve ----
   Plotly.react('loss', [
-    { type: 'scatter', y: H.L, mode: 'lines', line: { color: ORANGE, width: 2.5 }, hovertemplate: 'iteration %{x}<br>E=%{y:.4f}<extra></extra>', showlegend: false },
+    { type: 'scatter', y: H.L.slice(0, k + 1), mode: 'lines+markers', marker: { size: 3, color: ORANGE }, line: { color: ORANGE, width: 2.5 }, hovertemplate: 'iteration %{x}<br>E=%{y:.4f}<extra></extra>', showlegend: false },
     { type: 'scatter', x: [k], y: [H.L[k]], mode: 'markers', marker: { color: ORANGE, size: 10, line: { color: 'black', width: 1.5 } }, hoverinfo: 'skip', showlegend: false },
     { type: 'scatter', x: [0, val('ep')], y: [D.bestLoss, D.bestLoss], mode: 'lines', line: { color: 'red', dash: 'dot', width: 1.5 }, hoverinfo: 'skip', showlegend: false },
   ], { ...base(), margin: { l: 56, r: 10, t: 28, b: 36 }, title: { text: 'Loss per iteration (log scale)', font: { size: 14 } },
     xaxis: { title: { text: 'iteration', standoff: 2 }, range: [0, val('ep')], gridcolor: gridC() },
-    yaxis: { type: 'log', dtick: 1, exponentformat: 'SI', gridcolor: gridC() } }, cfg);
+    yaxis: { type: 'log', range: [Math.log10(Math.min(...H.L, D.bestLoss)) - 0.15, Math.log10(Math.max(...H.L)) + 0.15], autorange: false, dtick: 1, exponentformat: 'SI', gridcolor: gridC() } }, cfg);
 
-  $('info').innerHTML = H.diverged
+  const last = H.as.length - 1;
+  $('info').innerHTML = k === 0
+    ? `Start: <code>${line(a, b)}</code>, loss <b>${fmtNum(H.L[0])}</b>. Press <b>Play</b> (or drag the iteration slider) to run gradient descent.`
+    : H.diverged && k === last
     ? `<b style="color:#d62728">Diverged!</b> The parameters blew up after ${H.as.length - 1} iterations. The learning rate ${val('lr')} is too large; try a smaller one.`
-    : `Iteration ${k}: fitted line <code>y = ${fmtNum(a)}x + ${fmtNum(b)}</code>, loss <b>${fmtNum(H.L[k])}</b>. Best possible: y = ${D.bestA.toFixed(3)}x + ${D.bestB.toFixed(3)}, loss ${D.bestLoss.toFixed(3)}.`;
+    : `Iteration ${k}: fitted line <code>${line(a, b)}</code>, loss <b>${fmtNum(H.L[k])}</b>. Best possible: ${line(D.bestA, D.bestB, v => v.toFixed(3))}, loss ${D.bestLoss.toFixed(3)}.`;
 }
 
 function stop() { if (playing) { clearInterval(playing); playing = null; } $('playBtn').textContent = '▶ Play'; }
@@ -226,7 +229,7 @@ function recompute(data) {
   if (data) { makeData(); mapTrace = null; }
   descend();
   S.k.max = val('ep');
-  S.k.value = H.as.length - 1;
+  S.k.value = 0;
   showVals(); draw();
 }
 
