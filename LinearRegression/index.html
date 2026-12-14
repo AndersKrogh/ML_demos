@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gradient descent for linear regression</title>
+<meta name="claude:search" content="An interactive demo of gradient descent fitting a straight line y = ax + b to noisy data with mean squared error. Sliders below the plots set the true slope and intercept, number of points, noise and learning rate; the fitted line, the loss landscape over a and b with the descent path, and the loss curve update live, with a play button to animate the iterations.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#111318,#e8ebf5);--muted:light-dark(#555b6b,#a3aac0);--zone:light-dark(#eef2ff,#141a2e);--line:light-dark(#d5dcf2,#252d48);--cobalt:#1240e0;--accent:light-dark(#1240e0,#7d9bff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--cobalt);color:#fff;padding:14px 20px}
+header>div{max-width:1240px;margin:auto;display:flex;flex-wrap:wrap;align-items:flex-end;gap:4px 18px}
+h1{font:600 clamp(24px,4vw,36px)/1.05 "Space Grotesk",Inter,sans-serif;margin:0}
+header p{margin:0;opacity:.9;font-size:15px}
+header .by{font-size:13px;opacity:.85;margin-top:4px}
+main{max-width:1240px;margin:auto;padding:14px 20px 30px}
+#info{margin:0 2px 8px;min-height:1.6em;font-size:15px}
+#info code{background:var(--zone);padding:1px 5px;border-radius:4px}
+.plots{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:8px 16px}
+.side{display:grid;grid-template-rows:auto auto;gap:4px}
+#fit{height:520px}
+#param{height:330px}
+#loss{height:190px}
+@media(max-width:860px){.plots{grid-template-columns:minmax(0,1fr)}#fit{height:420px}}
+.play{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:10px 0 12px;padding:8px 14px;border:1px solid var(--line);border-radius:8px}
+.play label{flex:1 1 260px;display:flex;align-items:center;gap:10px;font-size:14px;color:var(--muted)}
+.play input{flex:1;height:28px;accent-color:var(--cobalt)}
+.play b{color:var(--ink);font-variant-numeric:tabular-nums;min-width:5.5em}
+.groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+fieldset{margin:0;border:1px solid var(--line);border-radius:8px;background:var(--zone);padding:6px 16px 12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px 22px}
+legend{font:600 17px "Space Grotesk",sans-serif;padding:0 6px}
+fieldset label{display:grid;grid-template-columns:auto 1fr;font-size:14px;color:var(--muted);gap:0 8px}
+fieldset label b{color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
+fieldset input[type=range]{grid-column:1/3;width:100%;height:28px;accent-color:var(--cobalt)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center;grid-column:1/-1}
+button{font:600 14px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--cobalt);background:var(--bg);color:var(--accent);cursor:pointer}
+button.primary{background:var(--cobalt);color:#fff;min-width:96px}
+button:focus-visible,input:focus-visible{outline:3px solid #ffb000;outline-offset:2px}
+.hint{font-size:13px;color:var(--muted)}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:6px 28px;margin-top:14px;font-size:15px;color:var(--muted)}
+.notes h2{font:600 18px "Space Grotesk",sans-serif;color:var(--ink);margin:10px 0 4px}
+.notes ul{margin:0;padding-left:20px}
+.notes p{margin:0 0 6px}
+</style>
+</head>
+<body>
+<header><div><div><h1>Gradient descent for linear regression</h1><p class="by">By Anders Krogh with the help of Claude Code</p></div><p>Fit y = ax + b to noisy data by minimising the mean squared error.</p></div></header>
+<main>
+  <div id="info">Loading the plotting library…</div>
+  <div class="plots">
+    <div id="fit"></div>
+    <div class="side"><div id="param"></div><div id="loss"></div></div>
+  </div>
+
+  <div class="play">
+    <button id="playBtn" class="primary">▶ Play</button>
+    <label>Show iteration <input id="k" type="range" min="0" step="1"> <b id="k_v"></b></label>
+  </div>
+
+  <div class="groups">
+    <fieldset>
+      <legend>Data</legend>
+      <label>True slope a <b id="ta_v"></b><input id="ta" type="range" min="-5" max="5" step="0.1"></label>
+      <label>True intercept b <b id="tb_v"></b><input id="tb" type="range" min="-5" max="5" step="0.1"></label>
+      <label>Number of points <b id="n_v"></b><input id="n" type="range" min="2" max="500" step="1"></label>
+      <label>Noise std dev <b id="sd_v"></b><input id="sd" type="range" min="0" max="5" step="0.1"></label>
+      <div class="btns"><button id="newData">New random noise</button></div>
+    </fieldset>
+    <fieldset>
+      <legend>Gradient descent</legend>
+      <label>Learning rate <b id="lr_v"></b><input id="lr" type="range" min="0" step="1"></label>
+      <label>Iterations <b id="ep_v"></b><input id="ep" type="range" min="1" max="300" step="1"></label>
+      <label>Start slope a <b id="ia_v"></b><input id="ia" type="range" min="-8" max="8" step="0.1"></label>
+      <label>Start intercept b <b id="ib_v"></b><input id="ib" type="range" min="-8" max="8" step="0.1"></label>
+      <div class="btns"><button id="reset">Reset to defaults</button><span class="hint">You can also click the loss map to choose the start.</span></div>
+    </fieldset>
+  </div>
+
+  <div class="notes">
+    <div><h2>What you see</h2>
+      <p>Left: the data, the true line (green, dashed) and the fitted line at the chosen iteration (orange). Earlier lines are drawn faintly.</p>
+      <p>Top right: the loss E(a, b) as a map over slope and intercept. The orange path is gradient descent; the red ✕ is the best possible fit (exact least squares) and the green ◆ the true line.</p>
+      <p>Bottom right: the loss at each iteration.</p>
+    </div>
+    <div><h2>The maths</h2>
+      <p>We minimise the mean squared error E(a,b) = (1/n) Σ (a xᵢ + b − yᵢ)². Its gradient is</p>
+      <p>∂E/∂a = (2/n) Σ (a xᵢ + b − yᵢ) xᵢ &nbsp; and &nbsp; ∂E/∂b = (2/n) Σ (a xᵢ + b − yᵢ),</p>
+      <p>and each step updates a ← a − η ∂E/∂a, b ← b − η ∂E/∂b, where η is the learning rate.</p>
+    </div>
+    <div><h2>Things to try</h2><ul>
+      <li>Change the learning rate. What happens if you set it to 1?</li>
+      <li>Find the largest learning rate that still converges. Why does the path zigzag just below it?</li>
+      <li>With a small learning rate, which of a and b is learned first? Look at the shape of the loss map.</li>
+      <li>Add more noise or use fewer points. How far is the best fit (red ✕) from the true line (green ◆)?</li>
+    </ul></div>
+  </div>
+</main>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const DEF = { ta: 3, tb: 4, n: 100, sd: 2, lr: 0.01, ep: 50, ia: -1, ib: -5 };
+const LRS = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.2];
+const ORANGE = '#ff7f0e', GREEN = '#2ca02c';
+const S = {}; ['ta', 'tb', 'n', 'sd', 'lr', 'ep', 'ia', 'ib', 'k'].forEach(id => S[id] = $(id));
+S.lr.max = LRS.length - 1;
+const val = id => id === 'lr' ? LRS[+S.lr.value] : +S[id].value;
+
+// Seeded random numbers, so the noise stays the same while you move the sliders
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+let Z = [];
+function newNoise(seed) { const r = rng(seed); Z = Array.from({ length: 500 }, () => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r())); }
+
+let D, H, playing = null;
+
+// Data: x evenly spaced in [-2, 2], y = a x + b + Gaussian noise (as in the notebook)
+function makeData() {
+  const n = val('n'), a = val('ta'), b = val('tb'), sd = val('sd');
+  const x = Array.from({ length: n }, (_, i) => n === 1 ? 0 : -2 + 4 * i / (n - 1));
+  const y = x.map((xi, i) => a * xi + b + sd * Z[i]);
+  // Sufficient statistics give the loss and gradient in constant time
+  const m = v => v.reduce((s, t) => s + t, 0) / n;
+  const Sx = m(x), Sy = m(y), Sxx = m(x.map(t => t * t)), Sxy = m(x.map((t, i) => t * y[i])), Syy = m(y.map(t => t * t));
+  const bestA = (Sxy - Sx * Sy) / (Sxx - Sx * Sx), bestB = Sy - bestA * Sx;
+  D = { x, y, Sx, Sy, Sxx, Sxy, Syy, bestA, bestB, a, b };
+  D.bestLoss = loss(bestA, bestB);
+}
+function loss(a, b) { return a * a * D.Sxx + 2 * a * b * D.Sx + b * b - 2 * a * D.Sxy - 2 * b * D.Sy + D.Syy; }
+function grad(a, b) { return [2 * (a * D.Sxx + b * D.Sx - D.Sxy), 2 * (a * D.Sx + b - D.Sy)]; }
+
+function descend() {
+  let a = val('ia'), b = val('ib');
+  const lr = val('lr'), ep = val('ep'), as = [a], bs = [b], L = [loss(a, b)];
+  let diverged = false;
+  for (let i = 0; i < ep; i++) {
+    const [da, db] = grad(a, b);
+    a -= lr * da; b -= lr * db;
+    if (!isFinite(a) || !isFinite(b) || Math.abs(a) > 1e6 || Math.abs(b) > 1e6) { diverged = true; break; }
+    as.push(a); bs.push(b); L.push(loss(a, b));
+  }
+  H = { as, bs, L, diverged };
+}
+
+function fmtNum(v) { return Math.abs(v) >= 1000 ? v.toExponential(2) : v.toFixed(3); }
+function showVals() {
+  $('ta_v').textContent = val('ta').toFixed(1); $('tb_v').textContent = val('tb').toFixed(1);
+  $('n_v').textContent = val('n'); $('sd_v').textContent = val('sd').toFixed(1);
+  $('lr_v').textContent = val('lr'); $('ep_v').textContent = val('ep');
+  $('ia_v').textContent = val('ia').toFixed(1); $('ib_v').textContent = val('ib').toFixed(1);
+}
+
+const cfg = { responsive: true, displayModeBar: false };
+function base() { return { paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: { family: 'Inter, sans-serif', color: getComputedStyle(document.body).color, size: 13 } }; }
+const gridC = () => matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark' ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.1)';
+
+let paramRange = null, mapTrace = null;
+function drawParamMap() {
+  // Fixed range matching the start sliders (extended if the best fit lies outside), so the map stays still when you click it
+  if (mapTrace) return mapTrace;
+  const lo = Math.min(-8, D.bestA - 1, D.bestB - 1), hi = Math.max(8, D.bestA + 1, D.bestB + 1);
+  paramRange = [[lo, hi], [lo, hi]];
+  const N = 81, g = Array.from({ length: N }, (_, i) => lo + (hi - lo) * i / (N - 1));
+  const E = g.map(b => g.map(a => loss(a, b)));
+  mapTrace = { type: 'contour', x: g, y: g, z: E.map(r => r.map(v => Math.log10(v))), colorscale: 'Blues', showscale: false, ncontours: 22,
+    contours: { coloring: 'heatmap' }, line: { width: 0.5, color: 'rgba(255,255,255,0.5)' }, customdata: E,
+    hovertemplate: 'a=%{x:.2f}<br>b=%{y:.2f}<br>E=%{customdata:.3f}<extra></extra>' };
+  return mapTrace;
+}
+
+function draw() {
+  const k = Math.min(+S.k.value, H.as.length - 1);
+  $('k_v').textContent = `${k} / ${val('ep')}`;
+  const a = H.as[k], b = H.bs[k];
+  const x0 = -2.2, x1 = 2.2;
+  const ys = D.y, ylo = Math.min(...ys, D.a * -2 + D.b, D.a * 2 + D.b), yhi = Math.max(...ys, D.a * -2 + D.b, D.a * 2 + D.b), yp = (yhi - ylo) * 0.12 + 0.5;
+
+  // ---- data and fitted line ----
+  const past = { x: [], y: [] };
+  for (let i = 0; i < k; i++) { past.x.push(x0, x1, null); past.y.push(H.as[i] * x0 + H.bs[i], H.as[i] * x1 + H.bs[i], null); }
+  Plotly.react('fit', [
+    { type: 'scatter', x: past.x, y: past.y, mode: 'lines', name: 'Earlier fits', line: { color: ORANGE, width: 1 }, opacity: 0.22, hoverinfo: 'skip' },
+    { type: 'scatter', x: D.x, y: D.y, mode: 'markers', name: 'Data', marker: { color: '#1f77b4', size: 6, opacity: 0.75 }, hovertemplate: 'x=%{x:.2f}<br>y=%{y:.2f}<extra></extra>' },
+    { type: 'scatter', x: [x0, x1], y: [D.a * x0 + D.b, D.a * x1 + D.b], mode: 'lines', name: 'True line', line: { color: GREEN, width: 2.5, dash: 'dash' }, hoverinfo: 'skip' },
+    { type: 'scatter', x: [x0, x1], y: [a * x0 + b, a * x1 + b], mode: 'lines', name: 'Fitted line', line: { color: ORANGE, width: 4 }, hoverinfo: 'skip' },
+  ], { ...base(), margin: { l: 46, r: 10, t: 34, b: 40 }, title: { text: 'Data and fitted line', font: { size: 15 } },
+    xaxis: { range: [x0, x1], title: { text: 'x' }, zeroline: false, gridcolor: gridC() },
+    yaxis: { range: [ylo - yp, yhi + yp], title: { text: 'y' }, zeroline: false, gridcolor: gridC() },
+    legend: { x: 0.01, y: 0.99, bgcolor: 'rgba(128,128,128,0.08)' }, hovermode: 'closest', dragmode: false }, cfg);
+
+  // ---- loss map over (a, b) ----
+  Plotly.react('param', [
+    drawParamMap(),
+    { type: 'scatter', x: H.as, y: H.bs, mode: 'lines+markers', line: { color: ORANGE, width: 1.5 }, marker: { color: ORANGE, size: 4 }, opacity: 0.45, hoverinfo: 'skip', showlegend: false },
+    { type: 'scatter', x: H.as.slice(0, k + 1), y: H.bs.slice(0, k + 1), mode: 'lines+markers', line: { color: ORANGE, width: 2.5 }, marker: { color: ORANGE, size: 5 },
+      customdata: H.L, hovertemplate: 'iteration %{pointNumber}<br>a=%{x:.3f}, b=%{y:.3f}<br>E=%{customdata:.3f}<extra></extra>', showlegend: false },
+    { type: 'scatter', x: [H.as[0]], y: [H.bs[0]], mode: 'markers', marker: { color: ORANGE, size: 13, symbol: 'circle-open', line: { width: 3 } }, hoverinfo: 'skip', showlegend: false },
+    { type: 'scatter', x: [a], y: [b], mode: 'markers', marker: { color: ORANGE, size: 12, line: { color: 'black', width: 1.5 } }, hoverinfo: 'skip', showlegend: false },
+    { type: 'scatter', x: [D.a], y: [D.b], mode: 'markers', marker: { color: GREEN, size: 11, symbol: 'diamond', line: { color: 'white', width: 1 } }, hovertemplate: 'true line<br>a=%{x:.2f}, b=%{y:.2f}<extra></extra>', showlegend: false },
+    { type: 'scatter', x: [D.bestA], y: [D.bestB], mode: 'markers', marker: { color: 'red', size: 13, symbol: 'x' }, hovertemplate: 'best fit<br>a=%{x:.3f}, b=%{y:.3f}<extra></extra>', showlegend: false },
+  ], { ...base(), margin: { l: 46, r: 10, t: 34, b: 38 }, title: { text: 'Loss map E(a, b) — click to set the start', font: { size: 15 } },
+    xaxis: { range: paramRange[0], title: { text: 'slope a', standoff: 2 }, zeroline: false, constrain: 'domain', autorange: false },
+    yaxis: { range: paramRange[1], title: { text: 'intercept b', standoff: 2 }, zeroline: false, scaleanchor: 'x', constrain: 'domain', autorange: false },
+    hovermode: 'closest', dragmode: false }, cfg);
+
+  // ---- loss curve ----
+  Plotly.react('loss', [
+    { type: 'scatter', y: H.L, mode: 'lines', line: { color: ORANGE, width: 2.5 }, hovertemplate: 'iteration %{x}<br>E=%{y:.4f}<extra></extra>', showlegend: false },
+    { type: 'scatter', x: [k], y: [H.L[k]], mode: 'markers', marker: { color: ORANGE, size: 10, line: { color: 'black', width: 1.5 } }, hoverinfo: 'skip', showlegend: false },
+    { type: 'scatter', x: [0, val('ep')], y: [D.bestLoss, D.bestLoss], mode: 'lines', line: { color: 'red', dash: 'dot', width: 1.5 }, hoverinfo: 'skip', showlegend: false },
+  ], { ...base(), margin: { l: 56, r: 10, t: 28, b: 36 }, title: { text: 'Loss per iteration (log scale)', font: { size: 14 } },
+    xaxis: { title: { text: 'iteration', standoff: 2 }, range: [0, val('ep')], gridcolor: gridC() },
+    yaxis: { type: 'log', dtick: 1, exponentformat: 'SI', gridcolor: gridC() } }, cfg);
+
+  $('info').innerHTML = H.diverged
+    ? `<b style="color:#d62728">Diverged!</b> The parameters blew up after ${H.as.length - 1} iterations. The learning rate ${val('lr')} is too large; try a smaller one.`
+    : `Iteration ${k}: fitted line <code>y = ${fmtNum(a)}x + ${fmtNum(b)}</code>, loss <b>${fmtNum(H.L[k])}</b>. Best possible: y = ${D.bestA.toFixed(3)}x + ${D.bestB.toFixed(3)}, loss ${D.bestLoss.toFixed(3)}.`;
+}
+
+function stop() { if (playing) { clearInterval(playing); playing = null; } $('playBtn').textContent = '▶ Play'; }
+function recompute(data) {
+  stop();
+  if (data) { makeData(); mapTrace = null; }
+  descend();
+  S.k.max = val('ep');
+  S.k.value = H.as.length - 1;
+  showVals(); draw();
+}
+
+function play() {
+  if (playing) { stop(); return; }
+  const last = H.as.length - 1;
+  if (+S.k.value >= last) S.k.value = 0;
+  $('playBtn').textContent = '❚❚ Pause';
+  const dt = Math.max(30, Math.min(250, 4000 / last));
+  playing = setInterval(() => {
+    const k = +S.k.value + 1;
+    if (k > last) { stop(); return; }
+    S.k.value = k; draw();
+  }, dt);
+}
+
+function setDefaults() {
+  S.ta.value = DEF.ta; S.tb.value = DEF.tb; S.n.value = DEF.n; S.sd.value = DEF.sd;
+  S.lr.value = LRS.indexOf(DEF.lr); S.ep.value = DEF.ep; S.ia.value = DEF.ia; S.ib.value = DEF.ib;
+}
+
+newNoise(42); setDefaults(); recompute(true);
+
+['ta', 'tb', 'n', 'sd'].forEach(id => S[id].addEventListener('input', () => recompute(true)));
+['lr', 'ep', 'ia', 'ib'].forEach(id => S[id].addEventListener('input', () => recompute(false)));
+S.k.addEventListener('input', () => { stop(); draw(); });
+$('playBtn').addEventListener('click', play);
+$('newData').addEventListener('click', () => { newNoise(1 + Math.floor(Math.random() * 1e9)); recompute(true); });
+$('reset').addEventListener('click', () => { setDefaults(); recompute(true); });
+$('param').on('plotly_click', ev => {
+  const p = ev.points[0]; if (!p) return;
+  S.ia.value = Math.max(-8, Math.min(8, Math.round(p.x * 10) / 10));
+  S.ib.value = Math.max(-8, Math.min(8, Math.round(p.y * 10) / 10));
+  recompute(false);
+});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
+new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+}
+</script>
+</body>
+</html>
