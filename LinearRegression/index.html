@@ -17,6 +17,8 @@ header>div{max-width:1240px;margin:auto;display:flex;flex-wrap:wrap;align-items:
 h1{font:600 clamp(24px,4vw,36px)/1.05 "Space Grotesk",Inter,sans-serif;margin:0}
 header p{margin:0;opacity:.9;font-size:15px}
 header .by{font-size:13px;opacity:.85;margin-top:4px}
+header a{color:#fff;text-underline-offset:2px}
+header a:focus-visible{outline:2px solid #ffb000;outline-offset:2px}
 main{max-width:1240px;margin:auto;padding:14px 20px 30px}
 #info{margin:0 2px 8px;min-height:1.6em;font-size:15px}
 #info code{background:var(--zone);padding:1px 5px;border-radius:4px}
@@ -48,7 +50,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffb000;outline-offse
 </style>
 </head>
 <body>
-<header><div><div><h1>Gradient descent for linear regression</h1><p class="by">By Anders Krogh with the help of Claude Code</p></div><p>Fit y = ax + b to noisy data by minimising the mean squared error.</p></div></header>
+<header><div><div><h1>Gradient descent for linear regression</h1><p class="by">By Anders Krogh with the help of Claude Code · <a href="../">All demos</a></p></div><p>Fit y = ax + b to noisy data by minimising the mean squared error.</p></div></header>
 <main>
   <div id="info">Loading the plotting library…</div>
   <div class="plots">

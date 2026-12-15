@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Machine learning demos</title>
+<meta name="description" content="Interactive browser demos for teaching machine learning: gradient descent on a bumpy function and gradient descent for linear regression.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#111318,#e8ebf5);--muted:light-dark(#555b6b,#a3aac0);--zone:light-dark(#eef2ff,#141a2e);--line:light-dark(#d5dcf2,#252d48);--cobalt:#1240e0;--accent:light-dark(#1240e0,#7d9bff)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--cobalt);color:#fff;padding:28px 20px 30px}
+header div{max-width:1240px;margin:auto}
+h1{font:600 clamp(30px,5vw,48px)/1.05 "Space Grotesk",Inter,sans-serif;margin:0}
+header p{margin:10px 0 0;font-size:17px;opacity:.92;max-width:62ch}
+header .by{font-size:13px;opacity:.85;margin-top:6px}
+main{max-width:1240px;margin:auto;padding:26px 20px 40px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:22px}
+a.card{display:flex;flex-direction:column;text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg);transition:transform .15s,box-shadow .15s}
+a.card:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(18,64,224,.18)}
+a.card:focus-visible{outline:3px solid #ffb000;outline-offset:3px}
+.card img{display:block;width:100%;aspect-ratio:2/1;object-fit:cover;object-position:center;background:#fff;border-bottom:1px solid var(--line)}
+.card div{padding:14px 18px 18px;background:var(--zone);flex:1}
+.card h2{font:600 22px/1.15 "Space Grotesk",sans-serif;margin:0 0 6px;color:var(--accent)}
+.card p{margin:0;color:var(--muted);font-size:15px}
+footer{max-width:1240px;margin:auto;padding:0 20px 30px;font-size:14px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){a.card{transition:none}a.card:hover{transform:none}}
+</style>
+</head>
+<body>
+<header><div>
+  <h1>Machine learning demos</h1>
+  <p class="by">By Anders Krogh with the help of Claude Code</p>
+  <p>Interactive demos that run in your browser. Change the parameters and watch the algorithms work.</p>
+</div></header>
+<main>
+  <div class="cards">
+    <a class="card" href="GradientDescent/">
+      <img src="images/gradient-descent.png" alt="Contour map of a bumpy function with three gradient descent paths, next to their loss curves">
+      <div>
+        <h2>Gradient descent on a bumpy function</h2>
+        <p>Click anywhere on a landscape with many local minima to start gradient descent there. Explore learning rate and momentum, and see why the starting point matters.</p>
+      </div>
+    </a>
+    <a class="card" href="LinearRegression/">
+      <img src="images/linear-regression.png" alt="Noisy data with a fitted line, the loss map over slope and intercept, and the loss curve">
+      <div>
+        <h2>Gradient descent for linear regression</h2>
+        <p>Fit a straight line to noisy data step by step. Follow the fitted line, the path through the loss landscape and the loss, and find out when the learning rate is too large.</p>
+      </div>
+    </a>
+  </div>
+</main>
+<footer>The demos need an internet connection to load the plotting library.</footer>
+</body>
+</html>
